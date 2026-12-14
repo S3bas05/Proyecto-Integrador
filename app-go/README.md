@@ -28,10 +28,10 @@ El servidor Go requiere `IMAGEFLOW_JWT_SECRET`, con el mismo secreto de al menos
 ## Endpoints Go
 
 - `GET /health`: público.
-- `POST /api/v1/images`: requiere autenticación.
-- `GET /api/v1/images`: requiere autenticación.
-- `GET /api/v1/images/{id}/download`: requiere autenticación.
-- `DELETE /api/v1/images/{id}`: requiere autenticación.
+- `POST /api/v1/images`: requiere autenticación (rol `user` o `admin`).
+- `GET /api/v1/images`: requiere autenticación (rol `user` o `admin`).
+- `GET /api/v1/images/{id}/download`: requiere autenticación (rol `user` o `admin`).
+- `DELETE /api/v1/images/{id}`: requiere autenticación y rol `admin`.
 - `GET /api/v1/admin/security-status`: requiere rol `admin`.
 
 ## Pruebas
@@ -44,7 +44,7 @@ go test -race ./...
 go vet ./...
 ```
 
-Las pruebas de transporte incluyen el rechazo de solicitudes sin token, la denegación del rol `user` en la ruta administrativa y el acceso permitido del rol `admin`.
+Las pruebas de transporte incluyen el rechazo de solicitudes sin token, la denegación del rol `user` en rutas administrativas y al eliminar imágenes, y el acceso permitido del rol `admin`.
 
 ## Nota de seguridad
 

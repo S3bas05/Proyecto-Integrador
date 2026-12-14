@@ -10,6 +10,7 @@ import (
 	"strconv"
 
 	"imageflow/app-go/internal/services"
+	"imageflow/app-go/internal/security"
 )
 
 type ImageHandler struct {
@@ -89,6 +90,11 @@ func (h *ImageHandler) download(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *ImageHandler) delete(w http.ResponseWriter, r *http.Request) {
+	claims, ok := security.ClaimsFromRequest(r)
+	if !ok || claims.Role != "admin" {
+		writeError(w, http.StatusForbidden, "se requiere el rol admin para eliminar imágenes")
+		return
+	}
 	if err := h.service.Delete(r.PathValue("id")); err != nil {
 		writeServiceError(w, err)
 		return

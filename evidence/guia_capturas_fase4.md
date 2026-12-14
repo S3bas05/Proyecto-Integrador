@@ -14,5 +14,9 @@ Tomar capturas reales en el equipo donde se realizará la exposición. No inclui
 10. `10_archivo_superior_limite_413.png`: carga controlada de archivo superior a 10 MiB; mostrar HTTP 413.
 11. `11_pruebas_automatizadas.png`: terminal mostrando `6 passed` en pytest y `go test ./...` finalizado correctamente.
 12. `12_codigo_middleware_roles.png`: editor mostrando `app-go/internal/security/auth.go` y `app-go/internal/transport/server.go`.
+13. `13_usuario_no_puede_eliminar_403.png`: token de rol `user` intentando `DELETE /api/v1/images/{id}`; mostrar HTTP 403.
+14. `14_admin_puede_eliminar_200.png`: token de rol `admin` eliminando una imagen de prueba; mostrar HTTP 200.
+
+Para las capturas 13 y 14 usa una imagen de prueba desechable: el usuario `demo` debe recibir 403 al intentar borrarla y `admin` debe recibir 200. No reutilices una imagen importante. Los tokens deben permanecer ocultos en la terminal o en la herramienta HTTP.
 
 En macOS: `Command + Shift + 4` permite seleccionar el área de pantalla. Guarda las capturas en una carpeta `evidence/screenshots/` dentro del proyecto. No inventes capturas: deben mostrar la ejecución real.

@@ -106,8 +106,10 @@ func TestClientServerImageOperations(t *testing.T) {
 		t.Fatal("el archivo descargado no coincide con el original")
 	}
 
+	// La eliminación queda reservada al rol administrador.
+	api.SetToken(testToken("admin", "admin"))
 	if err := api.Delete(metadata.ID); err != nil {
-		t.Fatalf("Delete() error = %v", err)
+		t.Fatalf("Delete() con admin error = %v", err)
 	}
 	images, err = api.ListImages("", "")
 	if err != nil {
@@ -222,6 +224,23 @@ func TestAdminCanAccessAdminEndpoint(t *testing.T) {
 	defer response.Body.Close()
 	if response.StatusCode != http.StatusOK {
 		t.Fatalf("status = %d, want 200", response.StatusCode)
+	}
+}
+
+
+func TestUserCannotDeleteImages(t *testing.T) {
+	server := newTestServer(t)
+	defer server.Close()
+
+	request, _ := http.NewRequest(http.MethodDelete, server.URL+"/api/v1/images/id-de-prueba", nil)
+	request.Header.Set("Authorization", "Bearer "+testToken("demo", "user"))
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusForbidden {
+		t.Fatalf("status = %d, want 403", response.StatusCode)
 	}
 }
 

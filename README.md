@@ -18,7 +18,7 @@ El proyecto se desarrolla de forma individual. El alcance documentado correspond
 - Inicio de sesión mediante `POST /auth/token` y rechazo de credenciales inválidas.
 - Tokens JWT firmados con HS256, emisor validado y expiración de 30 minutos.
 - Middleware de autenticación en Go para proteger `/api/v1/*`.
-- Autorización por roles: `user` y `admin`; el endpoint administrativo exige `admin`.
+- Autorización por roles: `user` y `admin`; el endpoint administrativo y la eliminación de imágenes exigen `admin` (el rol `user` recibe HTTP 403).
 - Limitación de intentos fallidos: 5 por IP en una ventana de 60 segundos (memoria del proceso).
 - Las operaciones de imágenes requieren token Bearer válido.
 - El endpoint `/health` permanece público para comprobar disponibilidad.
@@ -35,19 +35,6 @@ El proyecto se desarrolla de forma individual. El alcance documentado correspond
 - Eliminar una imagen y su registro.
 - Informar errores de conexión, datos inválidos, formatos no permitidos, archivos demasiado grandes y recursos inexistentes.
 - Autenticar usuarios con FastAPI y proteger las operaciones Go con JWT.
-
-## Documentación de esta entrega
-
-- Informe de seguridad Fase 3 PDF: `docs/phase3/Informe_ImageFlow_Fase3_Seguridad.pdf`.
-- Informe de seguridad Fase 3 editable: `docs/phase3/Informe_ImageFlow_Fase3_Seguridad.docx`.
-- Guía de defensa de seguridad: `docs/phase3/defensa_seguridad.md`.
-- Informe técnico de Fase 2: `docs/phase2/Informe_Tecnico_ImageFlow_Fase2.pdf` y `.docx`.
-- Diagrama: `docs/phase2/arquitectura_componentes.png`.
-- Guion del video: `docs/phase2/guion_video.md`.
-- Requisitos y trazabilidad de programación: `docs/requirements/` y `docs/traceability/`.
-- Validación final de seguridad Fase 4 (tercer nivel): `docs/phase4/validacion_seguridad_fase4.md`.
-- Evidencia reproducible de las pruebas: `evidence/pruebas_seguridad_fase4.txt`.
-- Guía para capturas de pantalla: `evidence/guia_capturas_fase4.md`.
 
 ## Requisitos
 
@@ -95,14 +82,14 @@ El cliente solicita usuario y contraseña. La contraseña no se muestra en termi
 
 ## Pruebas automatizadas
 
-La validación final ejecutada el 13 de diciembre de 2026 obtuvo 6 pruebas FastAPI aprobadas; las pruebas Go, Go race y go vet finalizaron sin observaciones. Los resultados están en `evidence/`. La matriz de 11 pruebas de integración y su trazabilidad se encuentra en `docs/phase4/validacion_seguridad_fase4.md`.
+La validación final ejecutada el 13 de diciembre de 2026 obtuvo 6 pruebas FastAPI aprobadas; las pruebas Go, Go race y go vet finalizaron sin observaciones. Los resultados están en `evidence/`. La matriz contiene 13 verificaciones de integración y autorización (P1-P13), complementadas por las pruebas automatizadas descritas en `docs/phase4/validacion_seguridad_fase4.md`.
 
 Desde la raíz:
 
 ```bash
 source .venv/bin/activate
 cd auth-service && python3 -m pytest -q
-cd ../app-go && go test ./... && go vet ./...
+cd ../app-go && go test ./... && go test -race ./... && go vet ./...
 ```
 
 Las pruebas de seguridad verifican autenticación correcta e incorrecta, almacenamiento Argon2id, token ausente, autorización por rol, limitación de intentos, token expirado y token manipulado.
@@ -130,13 +117,6 @@ imageflow/
 │   ├── testdata/
 │   ├── go.mod
 │   └── README.md
-├── docs/
-│   ├── phase4/
-│   ├── phase3/
-│   ├── phase2/
-│   ├── requirements/
-│   ├── traceability/
-│   └── use-cases/
 ├── LICENSE
 ├── .env.example
 └── README.md
@@ -187,7 +167,7 @@ Las rutas `/api/v1/images` requieren `Authorization: Bearer <token>`.
 | POST | `/api/v1/images` | Carga una imagen mediante `multipart/form-data`; campos `file` y `category`; requiere JWT. |
 | GET | `/api/v1/images` | Consulta imágenes; admite filtros `name` y `category`; requiere JWT. |
 | GET | `/api/v1/images/{id}/download` | Descarga una imagen por ID; requiere JWT. |
-| DELETE | `/api/v1/images/{id}` | Elimina una imagen por ID; requiere JWT. |
+| DELETE | `/api/v1/images/{id}` | Elimina una imagen por ID; requiere JWT y rol `admin`. |
 
 ## Almacenamiento y decisiones técnicas
 
@@ -212,10 +192,11 @@ Las rutas `/api/v1/images` requieren `Authorization: Bearer <token>`.
 | Conectividad real entre sedes/segmentos, rutas y reglas de firewall | No validada en esta entrega individual de programación; depende de la infraestructura de redes. |
 | Base de datos relacional, miniaturas y análisis antivirus | Fuera del alcance de este prototipo |
 | HTTPS/TLS | Pendiente para despliegue; la demostración local utiliza HTTP. |
+| Usuarios en JSON | `users.json` almacena hashes Argon2id y roles; no es una base de datos multiinstancia. |
+| Revocación inmediata de JWT | No implementada; el token puede usarse hasta que expire a los 30 minutos. |
 | Auditoría persistente de operaciones | Pendiente; actualmente no existe un registro inmutable de login, carga, descarga y eliminación. |
-| Política de autorización por operación | Parcial; la ruta administrativa exige rol `admin`, pero las operaciones de imágenes, incluida la eliminación, aceptan cualquier JWT válido. |
+| Política de autorización por operación | La eliminación y la ruta administrativa exigen rol `admin`; carga, consulta y descarga están disponibles para usuarios autenticados. |
 | Aislamiento de imágenes por propietario | No implementado; los usuarios autenticados comparten el catálogo de imágenes. |
-| Revocación inmediata de JWT | No implementada; los tokens expiran a los 30 minutos. |
 | Rate limiting distribuido | No implementado; el contador de intentos se mantiene en memoria del proceso FastAPI. |
 
 ## Créditos, autoría, licencia y uso de IA
