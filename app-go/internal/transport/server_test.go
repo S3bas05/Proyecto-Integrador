@@ -2,19 +2,26 @@ package transport_test
 
 import (
 	"bytes"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
+	"fmt"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	apiClient "imageflow/app-go/internal/client"
 	"imageflow/app-go/internal/services"
 	"imageflow/app-go/internal/storage"
 	"imageflow/app-go/internal/transport"
 )
+
+const testJWTSecret = "imageflow-test-secret-with-at-least-32-bytes"
 
 func newTestServer(t *testing.T) *httptest.Server {
 	t.Helper()
@@ -23,7 +30,7 @@ func newTestServer(t *testing.T) *httptest.Server {
 		t.Fatalf("NewLocalStorage() error = %v", err)
 	}
 	service := services.NewImageService(store)
-	return httptest.NewServer(transport.NewServer(service))
+	return httptest.NewServer(transport.NewServer(service, testJWTSecret))
 }
 
 func TestHealthEndpoint(t *testing.T) {
@@ -52,6 +59,7 @@ func TestClientServerImageOperations(t *testing.T) {
 	server := newTestServer(t)
 	defer server.Close()
 	api := apiClient.NewAPIClient(server.URL)
+	api.SetToken(testToken("tester", "user"))
 
 	// PNG mínimo de prueba. Se crea como archivo local porque el cliente lo carga desde disco.
 	pngData := []byte{
@@ -129,6 +137,7 @@ func TestUploadRejectsUnsupportedFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	request.Header.Set("Content-Type", writer.FormDataContentType())
+	request.Header.Set("Authorization", "Bearer "+testToken("tester", "user"))
 	response, err := http.DefaultClient.Do(request)
 	if err != nil {
 		t.Fatal(err)
@@ -161,7 +170,9 @@ func TestDownloadMissingImageReturnsNotFound(t *testing.T) {
 	server := newTestServer(t)
 	defer server.Close()
 
-	response, err := http.Get(server.URL + "/api/v1/images/no-existe/download")
+	request, _ := http.NewRequest(http.MethodGet, server.URL+"/api/v1/images/no-existe/download", nil)
+	request.Header.Set("Authorization", "Bearer "+testToken("tester", "user"))
+	response, err := http.DefaultClient.Do(request)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -169,4 +180,58 @@ func TestDownloadMissingImageReturnsNotFound(t *testing.T) {
 	if response.StatusCode != http.StatusNotFound {
 		t.Fatalf("status = %d, want %d", response.StatusCode, http.StatusNotFound)
 	}
+}
+
+func TestProtectedEndpointRejectsMissingToken(t *testing.T) {
+	server := newTestServer(t)
+	defer server.Close()
+	response, err := http.Get(server.URL + "/api/v1/images")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("status = %d, want 401", response.StatusCode)
+	}
+}
+
+func TestUserCannotAccessAdminEndpoint(t *testing.T) {
+	server := newTestServer(t)
+	defer server.Close()
+	request, _ := http.NewRequest(http.MethodGet, server.URL+"/api/v1/admin/security-status", nil)
+	request.Header.Set("Authorization", "Bearer "+testToken("demo", "user"))
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusForbidden {
+		t.Fatalf("status = %d, want 403", response.StatusCode)
+	}
+}
+
+func TestAdminCanAccessAdminEndpoint(t *testing.T) {
+	server := newTestServer(t)
+	defer server.Close()
+	request, _ := http.NewRequest(http.MethodGet, server.URL+"/api/v1/admin/security-status", nil)
+	request.Header.Set("Authorization", "Bearer "+testToken("admin", "admin"))
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer response.Body.Close()
+	if response.StatusCode != http.StatusOK {
+		t.Fatalf("status = %d, want 200", response.StatusCode)
+	}
+}
+
+func testToken(username, role string) string {
+	header := base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"HS256","typ":"JWT"}`))
+	payloadJSON := fmt.Sprintf(`{"sub":%q,"role":%q,"iss":"imageflow-auth","iat":%d,"exp":%d}`, username, role, time.Now().Unix(), time.Now().Add(time.Hour).Unix())
+	payload := base64.RawURLEncoding.EncodeToString([]byte(payloadJSON))
+	message := header + "." + payload
+	mac := hmac.New(sha256.New, []byte(testJWTSecret))
+	_, _ = mac.Write([]byte(message))
+	signature := base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
+	return message + "." + signature
 }

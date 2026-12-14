@@ -1,0 +1,27 @@
+Prueba de integración real FastAPI + Go
+Fecha de ejecución: 2026-11-22
+Entorno: localhost; FastAPI en 127.0.0.1:18000 y servidor Go en 127.0.0.1:18080.
+Las credenciales se generaron aleatoriamente por setup_demo.sh y no se incluyen en este archivo.
+
+Caso 1 - Credenciales válidas en FastAPI
+Solicitud: POST /auth/token con cuenta demo y contraseña correcta.
+Resultado: HTTP 200; token Bearer emitido; expires_in=1800.
+
+Caso 2 - Credenciales inválidas en FastAPI
+Solicitud: POST /auth/token con contraseña incorrecta.
+Resultado: HTTP 401; usuario/contraseña rechazados.
+
+Caso 3 - Acceso a imágenes sin token
+Solicitud: GET /api/v1/images sin Authorization.
+Resultado: HTTP 401; acceso rechazado por middleware Go.
+Respuesta: {"error":"se requiere un token Bearer"}
+
+Caso 4 - Usuario normal intenta recurso administrativo
+Solicitud: GET /api/v1/admin/security-status con token de rol user.
+Resultado: HTTP 403; acceso denegado por autorización.
+Respuesta: {"error":"no tienes permisos para acceder a este recurso"}
+
+Caso 5 - Administrador accede a recurso administrativo
+Solicitud: GET /api/v1/admin/security-status con token de rol admin.
+Resultado: HTTP 200; acceso permitido.
+Respuesta: {"access":"granted","role":"admin","service":"ImageFlow"}

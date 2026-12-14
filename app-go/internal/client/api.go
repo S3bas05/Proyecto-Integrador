@@ -19,6 +19,7 @@ import (
 type APIClient struct {
 	baseURL    string
 	httpClient *http.Client
+	token      string
 }
 
 func NewAPIClient(baseURL string) *APIClient {
@@ -27,6 +28,16 @@ func NewAPIClient(baseURL string) *APIClient {
 		httpClient: &http.Client{
 			Timeout: 30 * time.Second,
 		},
+	}
+}
+
+func (c *APIClient) SetToken(token string) {
+	c.token = token
+}
+
+func (c *APIClient) addAuthorization(request *http.Request) {
+	if c.token != "" {
+		request.Header.Set("Authorization", "Bearer "+c.token)
 	}
 }
 
@@ -71,6 +82,7 @@ func (c *APIClient) Upload(filePath, category string) (models.Metadata, error) {
 		return models.Metadata{}, err
 	}
 	request.Header.Set("Content-Type", writer.FormDataContentType())
+	c.addAuthorization(request)
 
 	response, err := c.httpClient.Do(request)
 	if err != nil {
@@ -106,6 +118,7 @@ func (c *APIClient) ListImages(name, category string) ([]models.Metadata, error)
 	if err != nil {
 		return nil, err
 	}
+	c.addAuthorization(request)
 	response, err := c.httpClient.Do(request)
 	if err != nil {
 		return nil, fmt.Errorf("no se pudo consultar el servidor: %w", err)
@@ -128,6 +141,7 @@ func (c *APIClient) Download(id, destination string) error {
 	if err != nil {
 		return err
 	}
+	c.addAuthorization(request)
 	response, err := c.httpClient.Do(request)
 	if err != nil {
 		return fmt.Errorf("no se pudo descargar la imagen: %w", err)
@@ -167,6 +181,7 @@ func (c *APIClient) Delete(id string) error {
 	if err != nil {
 		return err
 	}
+	c.addAuthorization(request)
 	response, err := c.httpClient.Do(request)
 	if err != nil {
 		return fmt.Errorf("no se pudo enviar la solicitud de eliminación: %w", err)

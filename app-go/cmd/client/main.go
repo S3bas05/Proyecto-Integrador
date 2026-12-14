@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"fmt"
 	"os"
+	"os/exec"
 	"strings"
 
 	"imageflow/app-go/internal/client"
@@ -17,6 +18,10 @@ func main() {
 	}
 
 	api := client.NewAPIClient(serverURL)
+	authURL := os.Getenv("IMAGEFLOW_AUTH_URL")
+	if authURL == "" {
+		authURL = "http://localhost:8000"
+	}
 	fmt.Println("====================================")
 	fmt.Println("       IMAGEFLOW - CLIENTE GO")
 	fmt.Println("====================================")
@@ -29,6 +34,21 @@ func main() {
 	fmt.Println("Conexión establecida correctamente.")
 
 	reader := bufio.NewReader(os.Stdin)
+	username := os.Getenv("IMAGEFLOW_USERNAME")
+	password := os.Getenv("IMAGEFLOW_PASSWORD")
+	if username == "" {
+		username = readLine(reader, "Usuario: ")
+	}
+	if password == "" {
+		password = readPassword(reader)
+	}
+	token, err := client.Authenticate(authURL, username, password)
+	if err != nil {
+		fmt.Println("No fue posible iniciar sesión:", err)
+		return
+	}
+	api.SetToken(token)
+	fmt.Println("Autenticación correcta. Token JWT recibido; expiración aproximada: 30 minutos.")
 	for {
 		showMenu()
 		option := readLine(reader, "Selecciona una opción: ")
@@ -138,4 +158,20 @@ func printImage(image models.Metadata) {
 	fmt.Println("Formato:    ", image.ContentType)
 	fmt.Printf("Tamaño:      %d bytes\n", image.Size)
 	fmt.Println("Fecha:      ", image.CreatedAt.Format("2006-01-02 15:04:05"))
+}
+
+func readPassword(reader *bufio.Reader) string {
+	// En macOS/Linux desactiva el eco del terminal para no mostrar la contraseña.
+	disableEcho := exec.Command("stty", "-echo")
+	disableEcho.Stdin = os.Stdin
+	if err := disableEcho.Run(); err != nil {
+		return readLine(reader, "Contraseña (entrada visible en este terminal): ")
+	}
+	fmt.Print("Contraseña: ")
+	password, _ := reader.ReadString('\n')
+	enableEcho := exec.Command("stty", "echo")
+	enableEcho.Stdin = os.Stdin
+	_ = enableEcho.Run()
+	fmt.Println()
+	return strings.TrimSpace(password)
 }
