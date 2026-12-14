@@ -1,9 +1,0 @@
-?   	imageflow/app-go/cmd/client	[no test files]
-?   	imageflow/app-go/cmd/server	[no test files]
-?   	imageflow/app-go/internal/client	[no test files]
-?   	imageflow/app-go/internal/handlers	[no test files]
-?   	imageflow/app-go/internal/models	[no test files]
-ok  	imageflow/app-go/internal/security	(cached)
-ok  	imageflow/app-go/internal/services	(cached)
-ok  	imageflow/app-go/internal/storage	(cached)
-ok  	imageflow/app-go/internal/transport	(cached)
