@@ -1,0 +1,10 @@
+{
+  "demo": {
+    "password_hash": "$argon2id$v=19$m=65536,t=3,p=2$lVZVg1VoXYwFWRMZ8gWLJw$Dp9tZ2nVVw+VyKca7W8IF9fIgvAOJT1HQbRhYIJ6AWM",
+    "role": "user"
+  },
+  "admin": {
+    "password_hash": "$argon2id$v=19$m=65536,t=3,p=2$RCyiPCoCxk/9g4D+Y9vLIA$STkUrlWUYiIs3Pt3Ed6H/nEaVir7D0xVQLaRNfUjnWY",
+    "role": "admin"
+  }
+}
